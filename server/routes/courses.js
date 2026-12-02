@@ -46,13 +46,19 @@ r.post('/courses/:id/enrol', login('student', 'parent'), (req, res) => {
   res.status(201).json({ enrolled: true, message: `Enrolled in ${c.title}.` });
 });
 
-// the student's desk: courses with progress, next classes, tests not yet written
+// the student's desk: courses with progress, next classes, tests not yet written, latest doubts
 r.get('/student/home', login('student'), (req, res) => {
   const id = req.me.id;
   const courses = req.db.all(`SELECT c.*,
       (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id) AS n_lessons,
       (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id WHERE l.course_id=c.id AND p.student_id=?) AS n_done
-    FROM courses c JOIN enrolments e ON e.course_id=c.id WHERE e.student_id=? ORDER BY c.id`, id, id);
+    FROM courses c JOIN enrolments e ON e.course_id=c.id WHERE e.student_id=? ORDER BY c.id`, id, id)
+    .map((c) => ({
+      ...c,
+      // first lesson of the course not yet marked done, for the "continue" link
+      next: req.db.get(`SELECT l.id, l.chapter, l.topic FROM lessons l WHERE l.course_id=? AND NOT EXISTS
+        (SELECT 1 FROM lesson_progress p WHERE p.lesson_id=l.id AND p.student_id=?) ORDER BY l.position LIMIT 1`, c.id, id) || null,
+    }));
   const classes = req.db.all(`SELECT lc.*, c.title FROM live_classes lc JOIN enrolments e ON e.course_id=lc.course_id
     JOIN courses c ON c.id=lc.course_id WHERE e.student_id=? ORDER BY lc.starts_at`, id)
     .map((c) => ({ ...c, state: classState(c) }))
@@ -61,7 +67,9 @@ r.get('/student/home', login('student'), (req, res) => {
   const tests = req.db.all(`SELECT t.*, c.title AS course FROM tests t JOIN enrolments e ON e.course_id=t.course_id
     JOIN courses c ON c.id=t.course_id WHERE e.student_id=? AND t.is_open=1 AND NOT EXISTS
     (SELECT 1 FROM attempts a WHERE a.test_id=t.id AND a.student_id=? AND a.submitted_at IS NOT NULL) ORDER BY t.id`, id, id);
-  res.json({ courses, classes, tests });
+  const doubts = req.db.all(`SELECT d.id, d.topic, d.text, d.status, d.asked_at, c.title AS course FROM doubts d
+    JOIN courses c ON c.id=d.course_id WHERE d.student_id=? ORDER BY d.id DESC LIMIT 3`, id);
+  res.json({ courses, classes, tests, doubts });
 });
 
 export default r;

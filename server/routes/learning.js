@@ -20,7 +20,8 @@ r.get('/lessons/:id', login('student'), (req, res) => {
   if (!l) throw fail(404, 'That page or record does not exist.');
   if (!isEnrolled(req.db, req.me.id, l.course_id)) throw fail(403, 'You are not enrolled in this course.', { course_id: l.course_id });
   const done = !!req.db.get('SELECT 1 AS x FROM lesson_progress WHERE student_id=? AND lesson_id=?', req.me.id, l.id);
-  const siblings = req.db.all('SELECT id, topic FROM lessons WHERE course_id=? ORDER BY position', l.course_id);
+  const siblings = req.db.all(`SELECT l.id, l.chapter, l.topic, (p.lesson_id IS NOT NULL) AS done FROM lessons l
+    LEFT JOIN lesson_progress p ON p.lesson_id=l.id AND p.student_id=? WHERE l.course_id=? ORDER BY l.position`, req.me.id, l.course_id);
   res.json({ lesson: l, done, siblings });
 });
 

@@ -90,7 +90,7 @@ server/
 src/
   main.jsx, App.jsx page paths
   pages/            React pages for each module
-  components/       layout (sidebar, page header), icons
+  components/       layout (top menu, page header, form fields, tables), icons
   style.css         the only stylesheet
 tests/              node:test suites
 ```

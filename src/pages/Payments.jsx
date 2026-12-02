@@ -1,9 +1,10 @@
 // FR-8 Checkout, the PayDemo gateway page (test mode), invoice and payment history.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, nice, rupees, useApi } from '../api.js';
 import { useSession } from '../session.jsx';
-import { Load, Page, Tag } from '../components/Layout.jsx';
+import { Block, Empty, Load, Page, Tag } from '../components/Layout.jsx';
+import Icon from '../components/Icon.jsx';
 
 const tone = (s) => (s === 'Success' ? 'ok' : s === 'Pending' ? 'wait' : 'bad');
 
@@ -18,24 +19,31 @@ export function Checkout({ cid }) {
     }
   }, [q.error, cid, flash, navigate]);
   if (q.error?.status === 409) return null;
+  const [busy, setBusy] = useState(false);
   const pay = async () => {
-    const { order } = await api(`/checkout/${cid}`, { method: 'POST' });
-    navigate(`/gateway/${order}`);
+    setBusy(true);
+    try {
+      const { order } = await api(`/checkout/${cid}`, { method: 'POST' });
+      navigate(`/gateway/${order}`);
+    } catch (ex) {
+      flash(ex.message, 'error');
+      setBusy(false);
+    }
   };
   return (
     <Load q={q}>{({ course: c, gst, total }) => (
-      <Page crumb="Checkout" title={c.title}>
-        <div className="panel" style={{ maxWidth: 560 }}>
-          <h2>Order summary</h2>
-          <table>
+      <Page narrow crumb={[['Courses', '/courses'], [c.title, `/course/${c.id}`], 'Checkout']} title="Checkout" sub={`${c.title} · Class ${c.class_level}, ${c.board}`}>
+        <Block title="Order summary">
+          <table className="plain">
             <tbody>
               <tr><td>Course fee</td><td className="num">{rupees(c.fee)}</td></tr>
               <tr><td>GST (18%)</td><td className="num">{rupees(gst)}</td></tr>
-              <tr><td><b>Amount payable</b></td><td className="num"><b>{rupees(total)}</b></td></tr>
+              <tr><td><b>Amount payable</b></td><td className="num" style={{ fontSize: 18 }}><b>{rupees(total)}</b></td></tr>
             </tbody>
           </table>
-          <div className="form-actions"><button className="btn" type="button" onClick={pay}>Pay with gateway</button> <Link to={`/course/${c.id}`}>Cancel</Link></div>
-        </div>
+          <p className="muted" style={{ marginTop: 12 }}>You pay on the PayDemo page. The course opens as soon as the payment goes through, and the invoice is saved under Payments.</p>
+          <div className="form-actions"><button className={`btn${busy ? ' busy' : ''}`} type="button" onClick={pay} disabled={busy}>Pay with gateway</button> <Link to={`/course/${c.id}`}>Cancel</Link></div>
+        </Block>
       </Page>
     )}</Load>
   );
@@ -91,7 +99,7 @@ export function Invoice({ pid }) {
   const q = useApi(`/invoices/${pid}`);
   return (
     <Load q={q}>{({ invoice: p }) => (
-      <Page crumb="Payments" title={`Invoice ${p.order_no}`} actions={<button className="btn ghost noprint" type="button" onClick={() => window.print()}>Print</button>}>
+      <Page crumb={[['Payments', '/payments'], 'Invoice']} title={`Invoice ${p.order_no}`} actions={<button className="btn ghost noprint" type="button" onClick={() => window.print()}><Icon name="print" /> Print</button>}>
         <div className="invoice">
           <div className="head">
             <div><b className="org">Online Education Portal</b><br /><small>Salt Lake, Kolkata 700091</small></div>
@@ -117,21 +125,25 @@ export function PaymentList() {
   const q = useApi('/payments');
   return (
     <Load q={q}>{({ payments }) => (
-      <Page title="Payments">
-        <div className="panel">
-          <table>
-            <thead><tr><th>Order</th><th>Course</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {payments.length ? payments.map((p) => (
-                <tr key={p.id}>
-                  <td>{p.order_no}</td><td>{p.title}</td><td className="num">{rupees(p.amount)}</td>
-                  <td><Tag kind={tone(p.status)}>{p.status}</Tag></td>
-                  <td className="num">{p.status === 'Success' && <Link to={`/invoice/${p.id}`}>Invoice</Link>}</td>
-                </tr>
-              )) : <tr><td colSpan={5} className="muted">No payments yet.</td></tr>}
-            </tbody>
-          </table>
-        </div>
+      <Page title="Payments" sub="Every course payment, with its invoice once the payment is successful.">
+        <Block flush>
+          {payments.length ? (
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Order</th><th>Course</th><th className="num">Amount</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {payments.map((p) => (
+                    <tr key={p.id}>
+                      <td className="tab">{p.order_no}</td><td>{p.title}</td><td className="num">{rupees(p.amount)}</td>
+                      <td><Tag kind={tone(p.status)}>{p.status}</Tag></td>
+                      <td className="num">{p.status === 'Success' && <Link to={`/invoice/${p.id}`}>Invoice</Link>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Empty title="No payments yet.">Paid courses you buy will be listed here. <Link to="/courses">Browse courses</Link></Empty>}
+        </Block>
       </Page>
     )}</Load>
   );
