@@ -26,6 +26,9 @@ export function createApp({ dbFile, uploadDir, reset = false } = {}) {
 
   const app = express();
   app.disable('x-powered-by');
+  // behind Render's HTTPS proxy: trust it so secure cookies work
+  const onHost = process.env.NODE_ENV === 'production';
+  if (onHost) app.set('trust proxy', 1);
   app.use(express.json({ limit: '1mb' }));
   app.use(session({
     name: 'oep.sid',
@@ -33,7 +36,7 @@ export function createApp({ dbFile, uploadDir, reset = false } = {}) {
     store,
     resave: false,
     saveUninitialized: false,
-    cookie: { httpOnly: true, sameSite: 'lax' },
+    cookie: { httpOnly: true, sameSite: 'lax', secure: onHost },
   }));
   app.use((req, _res, next) => {
     req.db = db;

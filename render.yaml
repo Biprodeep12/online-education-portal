@@ -1,0 +1,17 @@
+# Render blueprint: one Node web service runs the API, the React build and the SQLite file.
+# The free plan's disk is temporary, so the database starts again from the sample data
+# after every restart or redeploy (server/db.js loads it whenever the file is missing).
+services:
+  - type: web
+    name: online-education-portal
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: OEP_SECRET
+        generateValue: true

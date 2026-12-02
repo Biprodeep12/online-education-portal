@@ -30,6 +30,19 @@ The database is created in `data/oep.db` with the sample data the first time the
 `npm run seed` wipes it and loads the sample data again. The sample live class starts 5 minutes before the
 moment the data is loaded, so run `npm run seed` just before a demo if you want a class to be live.
 
+## Putting it online (Render)
+
+The whole app (API, React build and the SQLite file) runs as one Node web service on Render. `render.yaml` holds the settings.
+
+1. On render.com: New > Blueprint, pick this GitHub repo, and accept the settings it reads from `render.yaml`.
+2. Wait for the build (`npm ci --include=dev && npm run build`, then `npm start`) and open the `onrender.com` link it gives.
+
+Things to know about the free plan:
+
+- The disk is temporary. The database and uploaded files go back to the sample data after a restart, a redeploy, or when the service wakes up after about 15 minutes with no visitors. The sample logins below always work.
+- The first visit after it has been asleep takes 30 to 60 seconds, so open the link a minute before showing it.
+- To keep data, add a persistent disk on a paid plan, mount it at `/var/data`, and set `OEP_DB=/var/data/oep.db` and `OEP_UPLOADS=/var/data/uploads`.
+
 ## Logins for the demo
 
 All of these people are made up. Riya and Arjun are students, Sudipta is Riya's parent, Rahul teaches Maths

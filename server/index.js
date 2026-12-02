@@ -9,6 +9,8 @@ import { createApp } from './app.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 5101;
+// on a host like Render the app must listen on all interfaces; on a laptop it stays on localhost
+const HOST = process.env.HOST || (process.env.PORT ? '0.0.0.0' : '127.0.0.1');
 const dev = process.argv.includes('--dev');
 
 const { app, db } = createApp();
@@ -28,6 +30,6 @@ if (dev) {
   app.get(/^(?!\/api\/|\/files\/).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
-app.listen(PORT, '127.0.0.1', () => {
-  console.log(`Online Education Portal running at http://127.0.0.1:${PORT}  (${dev ? 'dev' : 'production build'}, database ${db.file})`);
+app.listen(PORT, HOST, () => {
+  console.log(`Online Education Portal running at http://${HOST}:${PORT}  (${dev ? 'dev' : 'production build'}, database ${db.file})`);
 });
