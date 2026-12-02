@@ -15,27 +15,19 @@ r.post('/register', (req, res) => {
   const email = str(f.email).toLowerCase();
   const mobile = str(f.mobile);
   const password = typeof f.password === 'string' ? f.password : '';
-  const role = f.role === 'parent' ? 'parent' : 'student';
   const errors = [];
   if (!name || !email || !mobile || !password) errors.push('All fields are required.');
   if (mobile && !/^\d{10}$/.test(mobile)) errors.push('Mobile number must be 10 digits.');
   if (password && password.length < 6) errors.push('Password must be at least 6 characters.');
   if (req.db.get('SELECT 1 AS x FROM users WHERE email=? OR mobile=?', email, mobile)) errors.push('Mobile or email already registered.');
-  let childId = null;
-  if (role === 'parent') {
-    const child = req.db.get("SELECT id FROM users WHERE email=? AND role='student'", str(f.child_email).toLowerCase());
-    if (!child) errors.push('No student account found with that child email.');
-    else childId = child.id;
-  }
   if (errors.length) throw fail(400, errors[0], { errors });
 
   const otp = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   req.session.pending = {
-    name, email, mobile, role,
+    name, email, mobile,
     password_hash: hashPassword(password),
-    class_level: role === 'student' ? str(f.class_level) || null : null,
-    board: role === 'student' ? str(f.board) || null : null,
-    child_id: childId,
+    class_level: str(f.class_level) || null,
+    board: str(f.board) || null,
     otp,
     expires: Date.now() + OTP_VALID_MIN * 60000,
   };
@@ -59,8 +51,8 @@ r.post('/register/verify', (req, res) => {
   }
   if (str(req.body?.otp) !== p.otp) throw fail(400, 'Invalid OTP. Check the code and try again.');
   const uid = req.db.run(
-    'INSERT INTO users (name,email,mobile,password_hash,role,class_level,board,child_id,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
-    p.name, p.email, p.mobile, p.password_hash, p.role, p.class_level, p.board, p.child_id, now());
+    "INSERT INTO users (name,email,mobile,password_hash,role,class_level,board,created_at) VALUES (?,?,?,?,'student',?,?,?)",
+    p.name, p.email, p.mobile, p.password_hash, p.class_level, p.board, now());
   delete req.session.pending;
   req.session.uid = uid;
   const user = req.db.get('SELECT * FROM users WHERE id=?', uid);
@@ -85,7 +77,7 @@ r.post('/logout', (req, res) => {
 
 // where each role lands after logging in
 r.get('/home-route', login(), (req, res) => {
-  const map = { admin: '/admin/reports', teacher: '/teach', parent: `/progress/${req.me.child_id}`, student: '/dashboard' };
+  const map = { admin: '/admin/users', teacher: '/teach', student: '/dashboard' };
   res.json({ to: map[req.me.role] });
 });
 

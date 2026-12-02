@@ -1,8 +1,9 @@
 # Online Education Portal (OEP)
 
 Prototype for my Software Engineering (ESC591) mini project. It is a web portal for school students of
-Classes 9 to 12, their parents and their teachers: courses, recorded lessons and notes, live classes, timed
-tests, a doubt desk, progress reports, fee payment and an admin panel.
+Classes 9 to 12 and their teachers: courses, recorded lessons and notes, live classes, timed tests, a doubt
+desk, a progress report, fee payment and a small admin panel. The parent view and the management reports from
+the SRS are left out of this prototype to keep it simple.
 
 Stack: React + Vite for the pages, Node.js + Express for the server, SQLite (the `node:sqlite` module that
 ships with Node) for the data. Nothing native has to be compiled.
@@ -45,13 +46,12 @@ Things to know about the free plan:
 
 ## Logins for the demo
 
-All of these people are made up. Riya and Arjun are students, Sudipta is Riya's parent, Rahul teaches Maths
+All of these people are made up. Riya and Arjun are students, Rahul teaches Maths
 and Ananya teaches Physics.
 
 ```
 riya@oep.test      riya123
 arjun@oep.test     arjun123
-sudipta@oep.test   parent123
 rahul@oep.test     teach123
 ananya@oep.test    teach123
 admin@oep.test     admin123
@@ -60,11 +60,11 @@ admin@oep.test     admin123
 ## What is real and what is simulated
 
 - The OTP is not sent by SMS. The next screen shows it as a "demo SMS".
-- Payments go to a test page called PayDemo that looks like a separate gateway. No money moves.
-  Pay now, Simulate failure and Cancel all go through the same callback the real gateway would use.
+- Payment is one step: the Pay button runs a simulated gateway and the same callback a real gateway would use.
+  No money moves.
 - A live class opens an outside meeting room link (Jitsi). Joining from the timetable marks attendance.
 
-Everything else (enrolment, lessons, tests and marking, doubts, reports, GST invoices, admin) works on the
+Everything else (enrolment, lessons, tests and marking, doubts, the progress report, GST invoices, admin) works on the
 real database.
 
 ## Tests
@@ -84,13 +84,13 @@ server/
   app.js            Express app, sessions, /api routes, uploaded files
   db.js             SQLite schema, sample data, password hashing (scrypt)
   lib.js            role check, class timing, progress report maths
-  uploads.js        file uploads with multer (videos, PDF notes, doubt photos)
+  uploads.js        file uploads with multer (videos and PDF notes)
   routes/           one file per area: auth (FR-1), courses (FR-2), learning (FR-3, FR-4),
                     tests (FR-5), doubts (FR-6, FR-7), payments (FR-8), teacher, admin (FR-9)
 src/
   main.jsx, App.jsx page paths
   pages/            React pages for each module
-  components/       layout (top menu, page header, form fields, tables), icons
+  components/       layout (top menu, page header, cards, form fields), course covers, icons
   style.css         the only stylesheet
 tests/              node:test suites
 ```

@@ -1,4 +1,4 @@
-// FR-9 Administer portal: users, courses and batches, management reports
+// FR-9 Administer portal: users and courses
 import { Router } from 'express';
 import { hashPassword, now } from '../db.js';
 import { fail, login, str, toInt } from '../lib.js';
@@ -6,7 +6,7 @@ import { fail, login, str, toInt } from '../lib.js';
 const r = Router();
 r.use('/admin', login('admin'));
 
-const ROLES = ['student', 'parent', 'teacher', 'admin'];
+const ROLES = ['student', 'teacher', 'admin'];
 
 r.get('/admin/users', (req, res) => {
   const role = ROLES.includes(req.query.role) ? req.query.role : '';
@@ -66,33 +66,6 @@ r.post('/admin/courses', (req, res) => {
   const id = req.db.run('INSERT INTO courses (title,subject,class_level,board,fee,teacher_id,batch,description) VALUES (?,?,?,?,?,?,?,?)',
     v.title, v.subject, v.class_level, v.board, v.fee, v.teacher_id, v.batch, v.description);
   res.status(201).json({ id, message: 'Course added.' });
-});
-
-r.put('/admin/courses/:id', (req, res) => {
-  const id = toInt(req.params.id);
-  if (!req.db.get('SELECT 1 AS x FROM courses WHERE id=?', id)) throw fail(404, 'That page or record does not exist.');
-  const v = courseFields(req.body || {});
-  req.db.run('UPDATE courses SET title=?,subject=?,class_level=?,board=?,fee=?,teacher_id=?,batch=?,description=?,active=? WHERE id=?',
-    v.title, v.subject, v.class_level, v.board, v.fee, v.teacher_id, v.batch, v.description, req.body?.active ? 1 : 0, id);
-  res.json({ message: 'Course updated.' });
-});
-
-r.get('/admin/reports', (req, res) => {
-  const byRole = req.db.all('SELECT role, COUNT(*) AS n FROM users GROUP BY role ORDER BY role');
-  const byCourse = req.db.all(`SELECT c.id, c.title, c.fee, (SELECT COUNT(*) FROM enrolments e WHERE e.course_id=c.id) AS enrolled,
-      (SELECT COALESCE(SUM(amount),0) FROM payments p WHERE p.course_id=c.id AND p.status='Success') AS revenue
-    FROM courses c ORDER BY revenue DESC, enrolled DESC`);
-  const byMonth = req.db.all(`SELECT substr(paid_at,1,7) AS month, COUNT(*) AS n, SUM(amount) AS total FROM payments
-    WHERE status='Success' GROUP BY month ORDER BY month`);
-  const recent = req.db.all(`SELECT p.*, c.title, u.name AS payer FROM payments p JOIN courses c ON c.id=p.course_id
-    JOIN users u ON u.id=p.payer_id ORDER BY p.id DESC LIMIT 8`);
-  const totals = {
-    users: byRole.reduce((s, x) => s + x.n, 0),
-    enrolments: req.db.get('SELECT COUNT(*) AS n FROM enrolments').n,
-    revenue: req.db.get("SELECT COALESCE(SUM(amount),0) AS n FROM payments WHERE status='Success'").n,
-    open_doubts: req.db.get("SELECT COUNT(*) AS n FROM doubts WHERE status='Assigned'").n,
-  };
-  res.json({ by_role: byRole, by_course: byCourse, by_month: byMonth, recent, totals });
 });
 
 export default r;

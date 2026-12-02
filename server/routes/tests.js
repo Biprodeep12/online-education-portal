@@ -58,11 +58,11 @@ r.post('/tests/:id/submit', login('student'), (req, res) => {
   });
 });
 
-// result with solutions: the student, the parent of that student, or a teacher
-r.get('/results/:aid', login('student', 'parent', 'teacher'), (req, res) => {
+// result with solutions, only for the student who wrote the test
+r.get('/results/:aid', login('student'), (req, res) => {
   const a = req.db.get('SELECT a.*, t.title, t.course_id FROM attempts a JOIN tests t ON t.id=a.test_id WHERE a.id=?', toInt(req.params.aid));
   const me = req.me;
-  if (!a || !a.submitted_at || (me.role === 'student' && a.student_id !== me.id) || (me.role === 'parent' && a.student_id !== me.child_id)) {
+  if (!a || !a.submitted_at || a.student_id !== me.id) {
     throw fail(404, 'That page or record does not exist.');
   }
   const questions = req.db.all('SELECT * FROM questions WHERE test_id=? ORDER BY id', a.test_id);

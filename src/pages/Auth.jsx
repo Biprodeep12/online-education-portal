@@ -1,25 +1,13 @@
-// FR-1 Register (two steps with OTP) and log in, plus the public home page.
+// FR-1 Register (two steps with OTP) and log in, plus the public welcome page.
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, inr, useApi } from '../api.js';
+import { api, useApi } from '../api.js';
 import { useSession } from '../session.jsx';
-import { Field, Flash, Load, Page, Seg, focusFirstError, validate } from '../components/Layout.jsx';
+import { Brand, Field, Flash, Load, Page, focusFirstError, validate } from '../components/Layout.jsx';
+import { CourseCard } from '../components/Course.jsx';
+import Icon from '../components/Icon.jsx';
 
-const roleHome = (u) => ({ admin: '/admin/reports', teacher: '/teach', parent: `/progress/${u.child_id}`, student: '/dashboard' }[u.role]);
-
-export function CourseRow({ c, to, right }) {
-  return (
-    <div className="course">
-      <div className="cls">{c.class_level}<small>Class</small></div>
-      <div>
-        <h3><Link to={to || `/course/${c.id}`}>{c.title}</Link></h3>
-        <div className="meta">{c.board} &middot; {c.subject} &middot; {c.teacher || 'Teacher to be assigned'}</div>
-        {c.description && <div className="desc">{c.description}</div>}
-      </div>
-      {right !== undefined ? right : <div className={`price${c.fee ? '' : ' free'}`}>{inr(c.fee)}</div>}
-    </div>
-  );
-}
+export const roleHome = (u) => ({ admin: '/admin/users', teacher: '/teach', student: '/dashboard' }[u.role]);
 
 export function Home() {
   const { me } = useSession();
@@ -27,37 +15,61 @@ export function Home() {
   return (
     <Page>
       <section className="hero page-head" aria-labelledby="hero-h">
-        <div>
-          <div className="eyebrow">Classes 9 to 12 &middot; CBSE, ICSE, WBCHSE</div>
-          <h1 id="hero-h">Learn at home, ask anything, and see exactly where you stand.</h1>
-          <p className="lede">Recorded lessons and notes, live classes with your teacher, timed tests with solutions,
-            a doubt desk, and one progress report that parents can read too.</p>
+        <div className="hero-text">
+          <p className="eyebrow">For Classes 9 to 12</p>
+          <h1 id="hero-h">Your lessons, live classes and tests in one place.</h1>
+          <p className="lede">Watch a lesson, join your teacher's class, write the weekly test and ask a doubt,
+            all from the same account. Your progress report shows which topics need another look.</p>
           <div className="actions">
-            <Link className="btn" to="/courses">Browse courses</Link>
-            {!me && <Link className="btn ghost" to="/register">Create an account</Link>}
+            {me ? <Link className="btn big" to="/dashboard">Go to my account</Link> : <Link className="btn big" to="/register">Create a free account</Link>}
+            <Link className="btn ghost big" to="/courses">Browse courses</Link>
           </div>
         </div>
-        <ol className="steps" aria-label="How it works">
-          <li>Find your class, board and subject</li>
-          <li>Enrol free, or pay once for a paid course</li>
-          <li>Watch lessons, read notes, mark them done</li>
-          <li>Join the live class when it starts</li>
-          <li>Write the test before the timer runs out</li>
-          <li>Post a doubt, get an answer from the teacher</li>
-          <li>Check the report, find the weak topics</li>
-        </ol>
+        <div className="hero-art" aria-hidden="true">
+          <div className="art-card a1"><span className="cover math"><span className="cover-class">10</span><span className="cover-sub">Mathematics</span></span><i /><i /></div>
+          <div className="art-card a2"><b>Unit Test 2</b><span className="art-timer">04:12</span><i /><i /></div>
+          <div className="art-card a3"><b>Progress</b><span className="art-bar"><i style={{ width: '72%' }} /></span><span className="art-bar"><i style={{ width: '45%' }} /></span></div>
+        </div>
       </section>
-      <div className="block-head"><h2>Courses open now</h2><Link to="/courses">All courses</Link></div>
-      <div className="block">
-        <Load q={q}>{(d) => d.courses.map((c) => <CourseRow key={c.id} c={c} />)}</Load>
-      </div>
+
+      <section className="features" aria-label="What you can do">
+        <div><span className="feat-ic"><Icon name="book" size={22} /></span><h3>Learn at your pace</h3><p>Recorded lessons and notes for every chapter. Mark each one done as you go.</p></div>
+        <div><span className="feat-ic"><Icon name="live" size={22} /></span><h3>Join live classes</h3><p>Your teacher's class opens ten minutes early. Joining marks you present.</p></div>
+        <div><span className="feat-ic"><Icon name="pencil" size={22} /></span><h3>Test yourself</h3><p>Timed tests with solutions, and a report of the topics you should revise.</p></div>
+      </section>
+
+      <div className="section-head"><h2>Courses open now</h2><Link to="/courses">See all courses</Link></div>
+      <Load q={q}>{(d) => <div className="course-grid">{d.courses.map((c) => <CourseCard key={c.id} c={c} />)}</div>}</Load>
     </Page>
+  );
+}
+
+// two-column frame for the sign-in pages: product on the left, the form on the right
+function AuthFrame({ children, side }) {
+  return (
+    <div className="auth">
+      <aside className="auth-side">
+        <Brand />
+        <div>
+          <h2>Learn, practise and ask, in one place.</h2>
+          <p>{side || 'Lessons, live classes, timed tests and a doubt desk for students of Classes 9 to 12.'}</p>
+        </div>
+        <ul>
+          <li><Icon name="check" /> Recorded lessons and notes</li>
+          <li><Icon name="check" /> Live classes with attendance</li>
+          <li><Icon name="check" /> Tests with solutions and a progress report</li>
+        </ul>
+      </aside>
+      <div className="auth-main">
+        <Flash />
+        <div className="panel">{children}</div>
+      </div>
+    </div>
   );
 }
 
 const DEMO = [
   ['Student', 'riya@oep.test', 'riya123'],
-  ['Parent', 'sudipta@oep.test', 'parent123'],
   ['Teacher', 'rahul@oep.test', 'teach123'],
   ['Admin', 'admin@oep.test', 'admin123'],
 ];
@@ -90,35 +102,27 @@ export function Login() {
     }
   };
   return (
-    <div className="auth">
-      <Flash />
-      <div className="panel">
-        <h1>Log in</h1>
-        <p className="lead">Use the email or mobile number you registered with.</p>
-        {err && <div className="note error" role="alert">{err}</div>}
-        <form onSubmit={submit} noValidate style={{ marginTop: err ? 16 : 0 }}>
-          <Field id="ident" label="Email or mobile" error={errs.ident}>
-            <input name="ident" autoComplete="username" autoFocus value={f.ident} onChange={(e) => setF({ ...f, ident: e.target.value })} />
-          </Field>
-          <Field id="password" label="Password" error={errs.password}>
-            <input name="password" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
-          </Field>
-          <div className="form-actions"><button className={`btn full${busy ? ' busy' : ''}`} type="submit" disabled={busy}>Log in</button></div>
-        </form>
-        <details className="demo" open>
-          <summary>Demo accounts</summary>
-          <table className="plain">
-            <tbody>
-              {DEMO.map(([r, e, p]) => (
-                <tr key={r}><td>{r}</td><td>{e}</td><td>{p}</td>
-                  <td className="num"><button type="button" onClick={() => setF({ ident: e, password: p })}>Use</button></td></tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
+    <AuthFrame>
+      <h1>Welcome back</h1>
+      <p className="lead">Log in with the email or mobile number you registered with.</p>
+      {err && <div className="note error" role="alert">{err}</div>}
+      <form onSubmit={submit} noValidate>
+        <Field id="ident" label="Email or mobile" error={errs.ident}>
+          <input name="ident" autoComplete="username" autoFocus value={f.ident} onChange={(e) => setF({ ...f, ident: e.target.value })} />
+        </Field>
+        <Field id="password" label="Password" error={errs.password}>
+          <input name="password" type="password" autoComplete="current-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        </Field>
+        <button className={`btn big full${busy ? ' busy' : ''}`} type="submit" disabled={busy}>Log in</button>
+      </form>
+      <p className="switch">New here? <Link to="/register">Create an account</Link></p>
+      <div className="demo">
+        <b>Demo accounts</b>
+        {DEMO.map(([r, e, p]) => (
+          <button type="button" key={r} onClick={() => setF({ ident: e, password: p })}><span>{r}</span>{e}</button>
+        ))}
       </div>
-      <p className="aside">New here? <Link to="/register">Create an account</Link></p>
-    </div>
+    </AuthFrame>
   );
 }
 
@@ -126,9 +130,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Register() {
   const navigate = useNavigate();
-  const [f, setF] = useState({ role: 'student', name: '', email: '', mobile: '', class_level: '10', board: 'CBSE', child_email: '', password: '' });
+  const [f, setF] = useState({ name: '', email: '', mobile: '', class_level: '10', board: 'CBSE', password: '' });
   const [errs, setErrs] = useState({});
-  const [server, setServer] = useState([]);
+  const [server, setServer] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
 
@@ -139,61 +143,45 @@ export function Register() {
       name: (x) => (x.length >= 3 ? '' : 'Write your full name.'),
       email: (x) => (EMAIL.test(x) ? '' : 'Enter a valid email address.'),
       mobile: (x) => (/^\d{10}$/.test(x) ? '' : 'Mobile number must be 10 digits.'),
-      child_email: (x, all) => (all.role === 'parent' && !EMAIL.test(x) ? "Enter your child's registered email." : ''),
       password: (x) => (x.length >= 6 ? '' : 'Use at least 6 characters.'),
     });
     setErrs(v);
-    setServer([]);
+    setServer('');
     if (Object.keys(v).length) return focusFirstError(form, v);
     setBusy(true);
     try {
       await api('/register', { method: 'POST', body: f });
       navigate('/verify');
     } catch (ex) {
-      setServer(ex.body.errors || [ex.message]);
+      setServer(ex.message);
       setBusy(false);
     }
   };
   return (
-    <div className="auth wide">
-      <div className="panel">
-        <div className="stepper" aria-label="Step 1 of 2"><span className="on">1. Your details</span><span>2. Verify with OTP</span></div>
-        <h1>Create your account</h1>
-        <p className="lead">Teachers and administrators are added by the portal administrator.</p>
-        {server.length > 0 && <div className="note error" role="alert">{server.map((m) => <div key={m}>{m}</div>)}</div>}
-        <form onSubmit={submit} id="reg" noValidate style={{ marginTop: server.length ? 16 : 0 }}>
-          <div className="field">
-            <div className="lbl" aria-hidden="true">I am a</div>
-            <Seg label="I am a" value={f.role} onChange={(role) => setF({ ...f, role })} options={[['student', 'Student'], ['parent', 'Parent']]} />
-          </div>
-          <Field id="name" label="Full name" error={errs.name}><input name="name" autoComplete="name" value={f.name} onChange={set('name')} /></Field>
-          <div className="row">
-            <Field id="email" label="Email" error={errs.email}><input name="email" type="email" autoComplete="email" value={f.email} onChange={set('email')} /></Field>
-            <Field id="mobile" label="Mobile" hint="10 digits, no country code" error={errs.mobile}>
-              <input name="mobile" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={f.mobile} onChange={set('mobile')} />
-            </Field>
-          </div>
-          {f.role === 'student' ? (
-            <div className="row">
-              <Field id="cls" label="Class"><select name="class_level" value={f.class_level} onChange={set('class_level')}>{['9', '10', '11', '12'].map((c) => <option key={c}>{c}</option>)}</select></Field>
-              <Field id="board" label="Board"><select name="board" value={f.board} onChange={set('board')}>{['CBSE', 'ICSE', 'WBCHSE'].map((b) => <option key={b}>{b}</option>)}</select></Field>
-            </div>
-          ) : (
-            <Field id="child" label="Your child's registered email" hint="Your account is linked to this student." error={errs.child_email}>
-              <input name="child_email" type="email" value={f.child_email} onChange={set('child_email')} />
-            </Field>
-          )}
-          <Field id="pw" label="Password" hint="6 or more characters" error={errs.password}>
-            <input name="password" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} />
+    <AuthFrame side="Create a student account in two short steps. Teachers are added by the portal administrator.">
+      <p className="step">Step 1 of 2</p>
+      <h1>Create your account</h1>
+      <p className="lead">We will send a one-time code to your mobile to confirm it is yours.</p>
+      {server && <div className="note error" role="alert">{server}</div>}
+      <form onSubmit={submit} id="reg" noValidate>
+        <Field id="name" label="Full name" error={errs.name}><input name="name" autoComplete="name" value={f.name} onChange={set('name')} /></Field>
+        <div className="row">
+          <Field id="email" label="Email" error={errs.email}><input name="email" type="email" autoComplete="email" value={f.email} onChange={set('email')} /></Field>
+          <Field id="mobile" label="Mobile" hint="10 digits" error={errs.mobile}>
+            <input name="mobile" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={f.mobile} onChange={set('mobile')} />
           </Field>
-          <div className="form-actions">
-            <button className={`btn${busy ? ' busy' : ''}`} type="submit" disabled={busy}>Send OTP</button>
-            <span className="muted">Already registered? <Link to="/login">Log in</Link></span>
-          </div>
-        </form>
-      </div>
-      <p className="aside">The OTP checks that the mobile number and email are really yours. In this prototype it is shown on the next screen instead of being sent by SMS.</p>
-    </div>
+        </div>
+        <div className="row">
+          <Field id="cls" label="Class"><select name="class_level" value={f.class_level} onChange={set('class_level')}>{['9', '10', '11', '12'].map((c) => <option key={c}>{c}</option>)}</select></Field>
+          <Field id="board" label="Board"><select name="board" value={f.board} onChange={set('board')}>{['CBSE', 'ICSE', 'WBCHSE'].map((b) => <option key={b}>{b}</option>)}</select></Field>
+        </div>
+        <Field id="pw" label="Password" hint="6 or more characters" error={errs.password}>
+          <input name="password" type="password" autoComplete="new-password" value={f.password} onChange={set('password')} />
+        </Field>
+        <button className={`btn big full${busy ? ' busy' : ''}`} type="submit" disabled={busy}>Send the code</button>
+      </form>
+      <p className="switch">Already registered? <Link to="/login">Log in</Link></p>
+    </AuthFrame>
   );
 }
 
@@ -209,14 +197,13 @@ export function Verify() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!/^\d{6}$/.test(otp)) return setErr('The OTP has 6 digits.');
+    if (!/^\d{6}$/.test(otp)) return setErr('The code has 6 digits.');
     setBusy(true);
     try {
       const d = await api('/register/verify', { method: 'POST', body: { otp } });
       setMe(d.user);
-      const to = roleHome(d.user);
-      flash(d.message, 'ok', to);
-      navigate(to);
+      flash(d.message, 'ok', '/dashboard');
+      navigate('/dashboard');
     } catch (ex) {
       setBusy(false);
       if (ex.status === 410) {
@@ -226,21 +213,19 @@ export function Verify() {
     }
   };
   return (
-    <div className="auth">
-      <div className="panel">
-        <div className="stepper" aria-label="Step 2 of 2"><span>1. Your details</span><span className="on">2. Verify with OTP</span></div>
-        <h1>Enter the OTP</h1>
-        <p className="lead">We sent a 6 digit code to <b>{p.mobile}</b> and <b>{p.email}</b>. It is valid for {p.valid_min} minutes.</p>
-        <div className="note warn" id="demo-sms">Demo SMS: Your OEP verification code is <b id="otp-code">{p.otp}</b></div>
-        <form onSubmit={submit} noValidate style={{ marginTop: 20 }}>
-          <Field id="otp" label="OTP" error={err}>
-            <input name="otp" className="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={otp}
-              onChange={(e) => { setOtp(e.target.value.replace(/\D/g, '')); setErr(''); }} />
-          </Field>
-          <div className="form-actions"><button className={`btn full${busy ? ' busy' : ''}`} type="submit" disabled={busy}>Verify and create account</button></div>
-        </form>
-      </div>
-      <p className="aside">Wrong details? <Link to="/register">Start again</Link></p>
-    </div>
+    <AuthFrame>
+      <p className="step">Step 2 of 2</p>
+      <h1>Enter the code</h1>
+      <p className="lead">We sent a 6 digit code to <b>{p.mobile}</b>. It works for {p.valid_min} minutes.</p>
+      <div className="note warn" id="demo-sms">Demo SMS: your OEP code is <b id="otp-code">{p.otp}</b></div>
+      <form onSubmit={submit} noValidate>
+        <Field id="otp" label="Code" error={err}>
+          <input name="otp" className="otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus value={otp}
+            onChange={(e) => { setOtp(e.target.value.replace(/\D/g, '')); setErr(''); }} />
+        </Field>
+        <button className={`btn big full${busy ? ' busy' : ''}`} type="submit" disabled={busy}>Verify and start</button>
+      </form>
+      <p className="switch">Wrong details? <Link to="/register">Start again</Link></p>
+    </AuthFrame>
   );
 }

@@ -37,21 +37,10 @@ export default function doubtRoutes(upload) {
   });
 
   // ---------------------------------------------------------------- FR-7 progress reports
-  // student: own report; parent: only the linked child; teacher: only students in their own courses
-  r.get(['/progress', '/progress/:sid'], login('student', 'parent', 'teacher'), (req, res) => {
-    const me = req.me;
-    let sid = toInt(req.params.sid);
-    if (me.role === 'student') sid = me.id;
-    else if (me.role === 'parent' && sid !== me.child_id) throw fail(403, 'You are not authorised to view this page.');
-    else if (me.role === 'teacher' && !sid) throw fail(400, 'Choose a student from the batch report.');
-    const student = req.db.get("SELECT id, name, class_level, board FROM users WHERE id=? AND role='student'", sid);
-    if (!student) throw fail(404, 'No progress data available.');
-    let only = null;
-    if (me.role === 'teacher') {
-      only = new Set(req.db.all('SELECT id FROM courses WHERE teacher_id=?', me.id).map((c) => c.id));
-      if (!only.size || ![...only].some((cid) => isEnrolled(req.db, sid, cid))) throw fail(403, 'You are not authorised to view this page.');
-    }
-    res.json({ student, data: progressData(req.db, sid, only) });
+  // the student's own report
+  r.get('/progress', login('student'), (req, res) => {
+    const student = req.db.get('SELECT id, name, class_level, board FROM users WHERE id=?', req.me.id);
+    res.json({ student, data: progressData(req.db, req.me.id) });
   });
 
   return r;

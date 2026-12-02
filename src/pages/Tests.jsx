@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, nice, pct, useApi, useSaved } from '../api.js';
 import { useSession } from '../session.jsx';
-import { Block, Empty, ErrorView, Flash, Load, Loading, Meter, Page, Seg, Tag } from '../components/Layout.jsx';
+import { Card, Empty, ErrorView, Flash, Load, Loading, Meter, Page } from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 
 export function TestList() {
@@ -12,49 +12,38 @@ export function TestList() {
     <Load q={q}>{({ tests }) => {
       const todo = tests.filter((t) => !t.submitted_at && t.is_open);
       const done = tests.filter((t) => t.submitted_at);
-      const closed = tests.filter((t) => !t.submitted_at && !t.is_open);
       return (
-        <Page title="Tests" sub="Each test can be written once. The timer keeps running if you close the page, and the paper is handed in when it reaches zero.">
-          <Block title="To write" flush tools={<small>{todo.length} open</small>}>
-            {todo.length ? (
-              <ul className="rows">
-                {todo.map((t) => (
-                  <li key={t.id}>
-                    <div className="when"><b>{t.duration_min} min</b>{t.n_q} questions</div>
-                    <div className="what"><b>{t.title}</b><small>{t.course}{t.attempt_id ? ' · started, time is running' : ''}</small></div>
-                    <Link className={`btn small${t.attempt_id ? '' : ' ghost'}`} to={`/test/${t.id}`}>{t.attempt_id ? 'Resume' : 'Start'}</Link>
-                  </li>
-                ))}
-              </ul>
-            ) : <Empty title="No test waiting.">New tests from your teachers will show up here.</Empty>}
-          </Block>
-          <Block title="Results" flush>
+        <Page title="Tests" sub="Each test can be written once. The timer keeps running if you leave the page.">
+          <div className="section-head"><h2>To write</h2></div>
+          {todo.length ? (
+            <div className="test-grid">
+              {todo.map((t) => (
+                <article className="test-card" key={t.id}>
+                  <small>{t.course}</small>
+                  <h3>{t.title}</h3>
+                  <p className="muted"><Icon name="clock" /> {t.duration_min} minutes &middot; {t.n_q} questions</p>
+                  <Link className="btn" to={`/test/${t.id}`}>{t.attempt_id ? 'Resume test' : 'Start test'}</Link>
+                </article>
+              ))}
+            </div>
+          ) : <Card><Empty icon="check" title="No test waiting.">New tests from your teachers will show up here.</Empty></Card>}
+          <div className="section-head"><h2>Results</h2></div>
+          <Card flush>
             {done.length ? (
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Test</th><th>Course</th><th style={{ width: '34%' }}>Score</th><th /></tr></thead>
-                  <tbody>
-                    {done.map((t) => {
-                      const p = pct(t.score, t.total);
-                      return (
-                        <tr key={t.id}>
-                          <td>{t.title}<span className="sub-line">{nice(t.submitted_at)}</span></td>
-                          <td>{t.course}</td>
-                          <td><Meter pct={p} tone={`bare ${p < 50 ? 'bad' : ''}`} value={`${t.score} / ${t.total} (${p}%)`} /></td>
-                          <td className="num"><Link to={`/result/${t.attempt_id}`}>Solutions</Link></td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : <Empty title="No result yet.">Write a test to see your score and the solutions.</Empty>}
-          </Block>
-          {closed.length > 0 && (
-            <Block title="Closed by the teacher" flush>
-              <ul className="rows">{closed.map((t) => <li key={t.id}><div className="when"><b>{t.duration_min} min</b></div><div className="what"><b>{t.title}</b><small>{t.course}</small></div><Tag>Closed</Tag></li>)}</ul>
-            </Block>
-          )}
+              <ul className="list results">
+                {done.map((t) => {
+                  const p = pct(t.score, t.total);
+                  return (
+                    <li key={t.id}>
+                      <div><b>{t.title}</b><small>{t.course} &middot; {nice(t.submitted_at)}</small></div>
+                      <Meter pct={p} tone={p < 50 ? 'bad' : ''} value={`${t.score} / ${t.total}`} />
+                      <Link to={`/result/${t.attempt_id}`}>Solutions</Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <Empty icon="pencil" title="No result yet.">Write a test to see your score and the solutions.</Empty>}
+          </Card>
         </Page>
       );
     }}</Load>
@@ -103,7 +92,7 @@ export function TakeTest({ id }) {
     } catch (ex) {
       sent.current = false;
       setSending(false);
-      flash(`${ex.message} Your answers are still saved on this page; try again.`, 'error');
+      flash(`${ex.message} Your answers are still on this page; try again.`, 'error');
     }
   }, [id, flash, navigate]);
 
@@ -134,7 +123,7 @@ export function TakeTest({ id }) {
     const ok = await confirm({
       title: 'Submit the test?',
       body: blank
-        ? <p><b>{blank} question{blank === 1 ? ' is' : 's are'} not answered.</b> Unanswered questions get no marks. You cannot change answers after submitting.</p>
+        ? <p><b>{blank} question{blank === 1 ? ' is' : 's are'} not answered.</b> You cannot change answers after submitting.</p>
         : <p>All {questions.length} questions are answered. You cannot change answers after submitting.</p>,
       ok: 'Submit test',
     });
@@ -142,95 +131,71 @@ export function TakeTest({ id }) {
   };
 
   return (
-    <>
+    <div className="narrow">
       <Flash />
       <div className="page-head exam-bar" aria-label="Test status">
-        <div className="exam-title">
+        <div>
           <h1>{t.title}</h1>
-          <small>{t.course} &middot; {questions.length} questions &middot; {t.duration_min} minutes</small>
+          <small>{t.course} &middot; {answered} of {questions.length} answered</small>
         </div>
         <div className={`timer${left <= 60 ? ' low' : ''}`} role="timer" aria-label="Time left">
-          <Icon name="clock" /><span id="timer">{mmss(Math.max(0, left))}</span>
+          <Icon name="clock" size={18} /><span id="timer">{mmss(Math.max(0, left))}</span>
         </div>
       </div>
-      <div className="exam">
-        <form id="test-form" onSubmit={handIn}>
-          {questions.map((x, i) => (
-            <fieldset className="qblock" key={x.id} id={`q-${i + 1}`} style={{ margin: '0 0 16px', minWidth: 0 }}>
-              <div className="qhead"><span>Question {i + 1} of {questions.length}</span><span>{x.marks} marks</span></div>
-              <legend className="qtext" style={{ padding: 0, float: 'left', width: '100%' }}>{x.text}</legend>
-              <div style={{ clear: 'both' }}>
-                {['a', 'b', 'c', 'd'].map((k) => (
-                  <label className="opt" key={k}>
-                    <input type="radio" name={`q${x.id}`} value={k} checked={answers[x.id] === k}
-                      onChange={() => setAnswers({ ...answersRef.current, [x.id]: k })} />
-                    <span className="key">{k.toUpperCase()}</span>
-                    <span>{x[`opt_${k}`]}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          ))}
-          <div className="form-actions" style={{ marginTop: 8 }}>
-            <button className={`btn${sending ? ' busy' : ''}`} type="submit" disabled={sending}>Submit test</button>
-            <span className="muted">{answered} of {questions.length} answered</span>
-          </div>
-        </form>
-        <aside className="navigator" aria-label="Question navigator">
-          <h2>Questions</h2>
-          <div className="legend"><span><i className="done" />Answered</span><span><i />Not yet</span></div>
-          <div className="qgrid">
-            {questions.map((x, i) => (
-              <a key={x.id} href={`#q-${i + 1}`} className={answers[x.id] ? 'done' : ''} aria-label={`Question ${i + 1}${answers[x.id] ? ', answered' : ''}`}>{i + 1}</a>
-            ))}
-          </div>
-          <p className="saved" style={{ margin: 0 }}>{answered} of {questions.length} answered. Answers are saved on this device as you go.</p>
-        </aside>
-      </div>
-    </>
+      <form id="test-form" onSubmit={handIn}>
+        {questions.map((x, i) => (
+          <fieldset className="qblock" key={x.id} id={`q-${i + 1}`}>
+            <legend><span className="qnum">Question {i + 1}</span>{x.text}</legend>
+            <div className="opts">
+              {['a', 'b', 'c', 'd'].map((k) => (
+                <label className={`opt${answers[x.id] === k ? ' picked' : ''}`} key={k}>
+                  <input type="radio" name={`q${x.id}`} value={k} checked={answers[x.id] === k}
+                    onChange={() => setAnswers({ ...answersRef.current, [x.id]: k })} />
+                  <span className="key">{k.toUpperCase()}</span>
+                  <span>{x[`opt_${k}`]}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ))}
+        <div className="submit-row">
+          <span className="muted">{answered} of {questions.length} answered</span>
+          <button className={`btn big${sending ? ' busy' : ''}`} type="submit" disabled={sending}>Submit test</button>
+        </div>
+      </form>
+    </div>
   );
 }
 
 export function Result({ aid }) {
-  const { me } = useSession();
   const q = useApi(`/results/${aid}`);
-  const [show, setShow] = useState('all');
   return (
     <Load q={q}>{({ attempt: a, questions, answers }) => {
       const state = (x) => (!answers[String(x.id)] ? 'blank' : answers[String(x.id)] === x.answer ? 'right' : 'wrong');
-      const count = (s) => questions.filter((x) => state(x) === s).length;
+      const right = questions.filter((x) => state(x) === 'right').length;
       const p = pct(a.score, a.total);
-      const list = show === 'all' ? questions : questions.filter((x) => state(x) !== 'right');
-      const back = me.role === 'student' ? ['Tests', '/tests'] : me.role === 'parent' ? ["Child's report", `/progress/${me.child_id}`] : ['Batch report', '/teach/report'];
       return (
-        <Page crumb={[back, 'Result']} title={a.title} sub={`Submitted ${nice(a.submitted_at)}`}
-          actions={<Link className="btn ghost" to={back[1]}>Back to {back[0].toLowerCase()}</Link>}>
-          <div className="block score">
-            <div className="score-big">{a.score}<small> / {a.total}</small></div>
+        <Page narrow back={['Tests', '/tests']} title={a.title} sub={`Submitted ${nice(a.submitted_at)}`}>
+          <section className={`card score ${p < 50 ? 'low' : ''}`}>
+            <div className="score-big">{a.score}<small>/{a.total}</small></div>
             <div>
-              <Meter label="Score" pct={p} tone={p < 50 ? 'bad' : ''} value={`${p}%`} />
-              <p className="muted" style={{ margin: '6px 0 0' }}>{count('right')} right &middot; {count('wrong')} wrong &middot; {count('blank')} not answered</p>
+              <b>{p >= 75 ? 'Well done.' : p >= 50 ? 'Good effort.' : 'Worth another look.'}</b>
+              <p className="muted">{right} of {questions.length} answers right ({p}%). Read the solutions below.</p>
             </div>
-          </div>
-          <div className="block-head" style={{ marginTop: 24 }}>
-            <h2>Solutions</h2>
-            <Seg label="Show" value={show} onChange={setShow} options={[['all', 'All', questions.length], ['miss', 'Wrong or blank', count('wrong') + count('blank')]]} />
-          </div>
-          {list.length ? list.map((x) => {
+          </section>
+          {questions.map((x, i) => {
             const mine = answers[String(x.id)];
             const s = state(x);
             return (
-              <div className={`qblock ${s === 'right' ? 'right' : 'wrong'}`} key={x.id}>
-                <div className="qhead"><span>Question {questions.indexOf(x) + 1} &middot; {x.topic}</span><span>{s === 'right' ? `${x.marks} / ${x.marks}` : `0 / ${x.marks}`}</span></div>
-                <div className="qtext">{x.text}</div>
-                <dl className="answer-key">
-                  <dt>Your answer</dt><dd>{mine ? <span className={mine === x.answer ? 'right-t' : 'wrong-t'}>{x[`opt_${mine}`]}</span> : <span className="wrong-t">Not answered</span>}</dd>
-                  {s !== 'right' && (<><dt>Correct answer</dt><dd className="right-t">{x[`opt_${x.answer}`]}</dd></>)}
-                </dl>
-                {x.solution && <div className="solution">{x.solution}</div>}
+              <div className={`qblock solved ${s}`} key={x.id}>
+                <p className="qnum">Question {i + 1} &middot; {x.topic}<span>{s === 'right' ? `${x.marks}/${x.marks}` : `0/${x.marks}`}</span></p>
+                <p className="qtext">{x.text}</p>
+                <p>Your answer: {mine ? <b className={s === 'right' ? 'right-t' : 'wrong-t'}>{x[`opt_${mine}`]}</b> : <b className="wrong-t">not answered</b>}</p>
+                {s !== 'right' && <p>Correct answer: <b className="right-t">{x[`opt_${x.answer}`]}</b></p>}
+                {x.solution && <p className="solution">{x.solution}</p>}
               </div>
             );
-          }) : <Block><Empty title="Every answer is right.">Nothing to revise in this test.</Empty></Block>}
+          })}
         </Page>
       );
     }}</Load>

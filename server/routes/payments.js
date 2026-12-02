@@ -8,20 +8,20 @@ const r = Router();
 const gstOf = (fee) => Math.round(fee * 0.18);
 
 function checkoutCourse(req) {
-  const studentId = req.me.role === 'parent' ? req.me.child_id : req.me.id;
+  const studentId = req.me.id;
   const c = req.db.get('SELECT * FROM courses WHERE id=? AND active=1', toInt(req.params.cid));
   if (!c) throw fail(404, 'That page or record does not exist.');
   if (isEnrolled(req.db, studentId, c.id)) throw fail(409, 'Duplicate payment blocked: the student is already enrolled.', { course_id: c.id });
   return { c, studentId };
 }
 
-r.get('/checkout/:cid', login('student', 'parent'), (req, res) => {
+r.get('/checkout/:cid', login('student'), (req, res) => {
   const { c } = checkoutCourse(req);
   const gst = gstOf(c.fee);
   res.json({ course: c, gst, total: c.fee + gst });
 });
 
-r.post('/checkout/:cid', login('student', 'parent'), (req, res) => {
+r.post('/checkout/:cid', login('student'), (req, res) => {
   const { c, studentId } = checkoutCourse(req);
   const d = new Date();
   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -37,12 +37,12 @@ function ownPayment(req, order) {
   return p;
 }
 
-r.get('/gateway/:order', login('student', 'parent'), (req, res) => {
+r.get('/gateway/:order', login('student'), (req, res) => {
   res.json({ payment: ownPayment(req, req.params.order) });
 });
 
 // the gateway page posts the outcome here and gets back what it would send to the callback URL
-r.post('/gateway/:order', login('student', 'parent'), (req, res) => {
+r.post('/gateway/:order', login('student'), (req, res) => {
   ownPayment(req, req.params.order);
   const outcome = ['success', 'fail', 'cancel'].includes(req.body?.outcome) ? req.body.outcome : 'fail';
   const ref = outcome === 'success' ? `PG-${crypto.randomInt(100000, 1000000)}` : '';
@@ -50,7 +50,7 @@ r.post('/gateway/:order', login('student', 'parent'), (req, res) => {
 });
 
 // callback from the gateway; a second call for the same order changes nothing
-r.post('/payment/callback', login('student', 'parent'), (req, res) => {
+r.post('/payment/callback', login('student'), (req, res) => {
   const order = str(req.body?.order);
   const status = str(req.body?.status);
   const p = ownPayment(req, order);
@@ -73,19 +73,13 @@ r.post('/payment/callback', login('student', 'parent'), (req, res) => {
   res.json({ status: st, course_id: p.course_id, message: `Payment ${st.toLowerCase()}. No money was taken.` });
 });
 
-r.get('/invoices/:pid', login('student', 'parent', 'admin'), (req, res) => {
+r.get('/invoices/:pid', login('student'), (req, res) => {
   const p = req.db.get(`SELECT p.*, c.title, c.fee, s.name AS student, s.email AS s_email, y.name AS payer FROM payments p
     JOIN courses c ON c.id=p.course_id JOIN users s ON s.id=p.student_id JOIN users y ON y.id=p.payer_id WHERE p.id=?`, toInt(req.params.pid));
-  if (!p || p.status !== 'Success' || (req.me.role !== 'admin' && ![p.payer_id, p.student_id].includes(req.me.id))) {
+  if (!p || p.status !== 'Success' || p.student_id !== req.me.id) {
     throw fail(404, 'That page or record does not exist.');
   }
   res.json({ invoice: p });
-});
-
-r.get('/payments', login('student', 'parent'), (req, res) => {
-  const rows = req.db.all(`SELECT p.*, c.title FROM payments p JOIN courses c ON c.id=p.course_id
-    WHERE p.payer_id=? OR p.student_id=? ORDER BY p.id DESC`, req.me.id, req.me.id);
-  res.json({ payments: rows });
 });
 
 export default r;

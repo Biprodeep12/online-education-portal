@@ -36,8 +36,8 @@ r.get('/courses/:id', (req, res) => {
 });
 
 // free course: enrol now. Paid course: send the user to checkout (FR-8)
-r.post('/courses/:id/enrol', login('student', 'parent'), (req, res) => {
-  const studentId = req.me.role === 'parent' ? req.me.child_id : req.me.id;
+r.post('/courses/:id/enrol', login('student'), (req, res) => {
+  const studentId = req.me.id;
   const c = req.db.get('SELECT * FROM courses WHERE id=?', toInt(req.params.id));
   if (!c || !c.active) throw fail(404, 'Course not available.');
   if (isEnrolled(req.db, studentId, c.id)) throw fail(409, 'Already enrolled in this course.');
@@ -49,7 +49,7 @@ r.post('/courses/:id/enrol', login('student', 'parent'), (req, res) => {
 // the student's desk: courses with progress, next classes, tests not yet written, latest doubts
 r.get('/student/home', login('student'), (req, res) => {
   const id = req.me.id;
-  const courses = req.db.all(`SELECT c.*,
+  const courses = req.db.all(`SELECT c.*, (SELECT name FROM users u WHERE u.id=c.teacher_id) AS teacher,
       (SELECT COUNT(*) FROM lessons l WHERE l.course_id=c.id) AS n_lessons,
       (SELECT COUNT(*) FROM lesson_progress p JOIN lessons l ON l.id=p.lesson_id WHERE l.course_id=c.id AND p.student_id=?) AS n_done
     FROM courses c JOIN enrolments e ON e.course_id=c.id WHERE e.student_id=? ORDER BY c.id`, id, id)

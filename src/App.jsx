@@ -7,9 +7,9 @@ import { CourseDetail, CourseList, StudentHome } from './pages/Courses.jsx';
 import { JoinClass, Learn, Lesson, Timetable } from './pages/Learning.jsx';
 import { Result, TakeTest, TestList } from './pages/Tests.jsx';
 import { Doubts, Progress } from './pages/Doubts.jsx';
-import { Checkout, Gateway, Invoice, PaymentList } from './pages/Payments.jsx';
-import { Attendance, BatchReport, TeachClasses, TeachContent, TeachDoubts, TeachTests, TeacherHome } from './pages/Teacher.jsx';
-import { AdminCourses, AdminReports, AdminUsers } from './pages/Admin.jsx';
+import { Checkout, Invoice } from './pages/Payments.jsx';
+import { TeachClasses, TeachContent, TeachDoubts, TeachTests } from './pages/Teacher.jsx';
+import { AdminCourses, AdminUsers } from './pages/Admin.jsx';
 
 // passes one URL parameter to the page as a prop, and remounts the page when it changes
 const P = (Comp, name, prop = name) => function WithParam() {
@@ -27,7 +27,7 @@ function NeedLogin({ children }) {
 function Dashboard() {
   const { me } = useSession();
   if (me.role === 'student') return <StudentHome />;
-  const to = { admin: '/admin/reports', teacher: '/teach', parent: `/progress/${me.child_id}` }[me.role];
+  const to = { admin: '/admin/users', teacher: '/teach' }[me.role];
   return <Navigate to={to} replace />;
 }
 
@@ -37,11 +37,8 @@ const LessonP = P(Lesson, 'id');
 const JoinP = P(JoinClass, 'id');
 const TestP = P(TakeTest, 'id');
 const ResultP = P(Result, 'aid');
-const ProgressP = P(Progress, 'sid');
 const CheckoutP = P(Checkout, 'cid');
-const GatewayP = P(Gateway, 'order');
 const InvoiceP = P(Invoice, 'pid');
-const AttendanceP = P(Attendance, 'id');
 
 const member = [
   ['/dashboard', <Dashboard />],
@@ -54,18 +51,12 @@ const member = [
   ['/result/:aid', <ResultP />],
   ['/doubts', <Doubts />],
   ['/progress', <Progress />],
-  ['/progress/:sid', <ProgressP />],
   ['/checkout/:cid', <CheckoutP />],
   ['/invoice/:pid', <InvoiceP />],
-  ['/payments', <PaymentList />],
-  ['/teach', <TeacherHome />],
-  ['/teach/content', <TeachContent />],
+  ['/teach', <TeachContent />],
   ['/teach/classes', <TeachClasses />],
-  ['/teach/classes/:id/attendance', <AttendanceP />],
   ['/teach/tests', <TeachTests />],
   ['/teach/doubts', <TeachDoubts />],
-  ['/teach/report', <BatchReport />],
-  ['/admin/reports', <AdminReports />],
   ['/admin/users', <AdminUsers />],
   ['/admin/courses', <AdminCourses />],
 ];
@@ -75,7 +66,6 @@ export default function App() {
   if (me === undefined) return null; // still asking the server who is logged in
   return (
     <Routes>
-      <Route path="/gateway/:order" element={<NeedLogin><GatewayP /></NeedLogin>} />
       <Route path="/login" element={<Shell bare><Login /></Shell>} />
       <Route path="/register" element={<Shell bare><Register /></Shell>} />
       <Route path="/verify" element={<Shell bare><Verify /></Shell>} />

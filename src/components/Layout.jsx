@@ -1,6 +1,6 @@
 // Page frame and the small building blocks every page uses.
-// Logged-in users get a top bar with the menu of their role; visitors get a lighter bar.
-import { Children, cloneElement, isValidElement, useEffect, useMemo, useState } from 'react';
+// Logged-in users get a top bar with the few menu items of their role; visitors get a lighter bar.
+import { Children, cloneElement, isValidElement, useEffect } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useSession } from '../session.jsx';
 import { cap } from '../api.js';
@@ -10,45 +10,35 @@ const starts = (...prefixes) => (p) => prefixes.some((x) => p.startsWith(x));
 
 // top menu per role: [label, path, isActive]
 function navFor(me) {
-  switch (me.role) {
-    case 'student':
-      return [
-        ['Desk', '/dashboard', (p) => p === '/dashboard'],
-        ['Courses', '/courses', starts('/course', '/learn', '/lesson', '/checkout')],
-        ['Timetable', '/classes', starts('/classes')],
-        ['Tests', '/tests', starts('/test', '/result')],
-        ['Progress', '/progress', starts('/progress')],
-        ['Doubts', '/doubts', starts('/doubts')],
-        ['Payments', '/payments', starts('/payments', '/invoice')],
-      ];
-    case 'parent':
-      return [
-        ["Child's report", `/progress/${me.child_id}`, starts('/progress', '/result')],
-        ['Courses', '/courses', starts('/course', '/checkout')],
-        ['Payments', '/payments', starts('/payments', '/invoice')],
-      ];
-    case 'teacher':
-      return [
-        ['Overview', '/teach', (p) => p === '/teach'],
-        ['Lessons', '/teach/content', starts('/teach/content')],
-        ['Live classes', '/teach/classes', starts('/teach/classes')],
-        ['Tests', '/teach/tests', starts('/teach/tests')],
-        ['Doubts', '/teach/doubts', starts('/teach/doubts')],
-        ['Batch report', '/teach/report', starts('/teach/report', '/progress', '/result')],
-      ];
-    default:
-      return [
-        ['Reports', '/admin/reports', starts('/admin/reports', '/invoice')],
-        ['Users', '/admin/users', starts('/admin/users')],
-        ['Courses', '/admin/courses', starts('/admin/courses')],
-      ];
+  if (me.role === 'student') {
+    return [
+      ['Home', '/dashboard', (p) => p === '/dashboard'],
+      ['Courses', '/course', starts('/course', '/learn', '/lesson', '/checkout', '/invoice')],
+      ['Classes', '/classes', starts('/classes')],
+      ['Tests', '/tests', starts('/test', '/result')],
+      ['Doubts', '/doubts', starts('/doubts')],
+      ['Progress', '/progress', starts('/progress')],
+    ];
   }
+  if (me.role === 'teacher') {
+    return [
+      ['Lessons', '/teach', (p) => p === '/teach'],
+      ['Live classes', '/teach/classes', starts('/teach/classes')],
+      ['Tests', '/teach/tests', starts('/teach/tests')],
+      ['Doubts', '/teach/doubts', starts('/teach/doubts')],
+    ];
+  }
+  return [
+    ['Users', '/admin/users', starts('/admin/users')],
+    ['Courses', '/admin/courses', starts('/admin/courses')],
+  ];
 }
 
-function Brand() {
+export function Brand({ to = '/' }) {
   return (
-    <Link className="brand" to="/" aria-label="Online Education Portal, home">
-      <b>OEP</b><span>Online Education Portal</span>
+    <Link className="brand" to={to} aria-label="Online Education Portal, home">
+      <span className="brand-mark" aria-hidden="true">O</span>
+      <span className="brand-name">Online Education Portal</span>
     </Link>
   );
 }
@@ -67,12 +57,13 @@ function AppBar({ me }) {
         <Brand />
         <nav className="mainnav" aria-label="Main">
           {navFor(me).map(([label, to, on]) => (
-            <Link key={to + label} to={to} className={on(pathname) ? 'on' : ''} aria-current={on(pathname) ? 'page' : undefined}>{label}</Link>
+            <Link key={label} to={to === '/course' ? '/courses' : to} className={on(pathname) ? 'on' : ''} aria-current={on(pathname) ? 'page' : undefined}>{label}</Link>
           ))}
         </nav>
         <div className="me">
-          <span className="me-text"><b>{me.name}</b><small>{cap(me.role)}</small></span>
-          <button type="button" className="icon-btn" title="Log out" aria-label="Log out" onClick={out}><Icon name="logout" /></button>
+          <span className="avatar" aria-hidden="true">{me.name[0]}</span>
+          <span className="me-text"><b>{me.name.split(' ')[0]}</b><small>{cap(me.role)}</small></span>
+          <button type="button" className="icon-btn" title="Log out" aria-label="Log out" onClick={out}><Icon name="logout" size={18} /></button>
         </div>
       </div>
     </header>
@@ -80,25 +71,16 @@ function AppBar({ me }) {
 }
 
 function PublicBar({ me }) {
-  const { pathname } = useLocation();
-  const { logout } = useSession();
   return (
-    <header className="appbar">
+    <header className="appbar public">
       <div className="appbar-in">
         <Brand />
-        <nav className="mainnav" aria-label="Main">
-          <Link to="/courses" className={pathname.startsWith('/course') ? 'on' : ''}>Courses</Link>
-        </nav>
         <div className="me">
-          {me ? (
+          <Link className="link" to="/courses">Courses</Link>
+          {me ? <Link className="btn small" to="/dashboard">My account</Link> : (
             <>
-              <Link className="btn small" to="/dashboard">My account</Link>
-              <button type="button" className="btn ghost small" onClick={logout}>Log out</button>
-            </>
-          ) : (
-            <>
-              <Link className="btn ghost small" to="/login">Log in</Link>
-              <Link className="btn small" to="/register">Register</Link>
+              <Link className="link" to="/login">Log in</Link>
+              <Link className="btn small" to="/register">Sign up</Link>
             </>
           )}
         </div>
@@ -128,33 +110,15 @@ export function Flash() {
   );
 }
 
-// crumb: a string, or a list of [label, path] pairs ending with the current page's label
-function Crumbs({ crumb }) {
-  if (!crumb) return null;
-  if (!Array.isArray(crumb)) return <div className="crumb">{crumb}</div>;
-  return (
-    <nav className="crumb" aria-label="Breadcrumb">
-      {crumb.map((c, i) => {
-        const [label, to] = Array.isArray(c) ? c : [c];
-        return (
-          <span key={i}>
-            {to ? <Link to={to}>{label}</Link> : label}
-            {i < crumb.length - 1 && <span className="sep" aria-hidden="true">/</span>}
-          </span>
-        );
-      })}
-    </nav>
-  );
-}
-
-export function Page({ crumb, title, sub, actions, children, narrow = false }) {
+// back: [label, path] shown as a small link above the title
+export function Page({ back, title, sub, actions, children, narrow = false }) {
   return (
     <div className={narrow ? 'narrow' : undefined}>
       <Flash />
       {title && (
         <header className="page-head">
-          <div className="page-title">
-            <Crumbs crumb={crumb} />
+          <div>
+            {back && <Link className="back" to={back[1]}><Icon name="left" size={14} />{back[0]}</Link>}
             <h1>{title}</h1>
             {sub && <p className="sub">{sub}</p>}
           </div>
@@ -168,12 +132,13 @@ export function Page({ crumb, title, sub, actions, children, narrow = false }) {
 
 export function Shell({ children, bare = false }) {
   const { me } = useSession();
+  const inside = me && !bare;
   return (
-    <div className={me && !bare ? 'app' : 'app public'}>
+    <div className={inside ? 'app' : 'app public'}>
       <a className="skip" href="#main">Skip to content</a>
-      {me && !bare ? <AppBar me={me} /> : <PublicBar me={me} />}
-      <main className="wrap" id="main">{children}</main>
-      <footer><span>Online Education Portal</span><span>ESC591 mini project prototype</span></footer>
+      {inside ? <AppBar me={me} /> : !bare && <PublicBar me={me} />}
+      <main className={bare ? 'bare' : 'wrap'} id="main">{children}</main>
+      {!bare && <footer><span>Online Education Portal</span><span>ESC591 mini project prototype</span></footer>}
     </div>
   );
 }
@@ -200,9 +165,11 @@ export function Loading({ label = 'Loading' }) {
 
 export function ErrorView({ status = 404, msg = 'That page or record does not exist.' }) {
   return (
-    <Page crumb={`Error ${status}`} title={msg}>
-      <p><Link to="/">Back to the home page</Link></p>
-    </Page>
+    <div className="error-page" data-status={status}>
+      <Page title={msg} sub={`Error ${status}`}>
+        <p><Link className="btn ghost" to="/">Back to the home page</Link></p>
+      </Page>
+    </div>
   );
 }
 
@@ -210,14 +177,14 @@ export function Tag({ kind = '', children }) {
   return <span className={`tag ${kind}`}>{children}</span>;
 }
 
-// a white section with an optional heading row; `tools` sit on the right of the heading
-export function Block({ title, tools, children, className = '', id, flush = false }) {
+// a white card with an optional heading row; `tools` sit on the right of the heading
+export function Card({ title, tools, children, className = '', flush = false }) {
   return (
-    <section className={`block ${flush ? 'flush ' : ''}${className}`} id={id} aria-labelledby={title && id ? `${id}-h` : undefined}>
+    <section className={`card${flush ? ' flush' : ''} ${className}`}>
       {(title || tools) && (
-        <div className="block-head">
-          {title && <h2 id={id ? `${id}-h` : undefined}>{title}</h2>}
-          {tools && <div className="block-tools">{tools}</div>}
+        <div className="card-head">
+          {title && <h2>{title}</h2>}
+          {tools && <div className="card-tools">{tools}</div>}
         </div>
       )}
       {children}
@@ -225,37 +192,28 @@ export function Block({ title, tools, children, className = '', id, flush = fals
   );
 }
 
-export function Empty({ title, children }) {
+export function Empty({ icon = 'book', title, children }) {
   return (
     <div className="empty">
+      <span className="empty-ic"><Icon name={icon} size={26} /></span>
       <b>{title}</b>
       {children && <div>{children}</div>}
     </div>
   );
 }
 
-// one horizontal bar with the label on the left and the value on the right
-export function Meter({ label, value, pct, tone = '', title }) {
+// one progress bar with an optional label on the left and the value on the right
+export function Meter({ label, value, pct, tone = '' }) {
+  const p = Math.max(0, Math.min(100, pct || 0));
   return (
-    <div className={`meter ${tone}`} title={title}>
-      {label && <span className="meter-label">{label}</span>}
-      <span className="meter-track" role="img" aria-label={`${label || ''} ${pct ?? 0}%`}>
-        <i style={{ width: `${Math.max(0, Math.min(100, pct || 0))}%` }} />
-      </span>
-      {value !== undefined && <span className="meter-value">{value}</span>}
-    </div>
-  );
-}
-
-// row of filter tabs: options = [[value, label, count?], ...]
-export function Seg({ value, options, onChange, label }) {
-  return (
-    <div className="seg" role="group" aria-label={label}>
-      {options.map(([v, l, n]) => (
-        <button key={v || 'all'} type="button" aria-pressed={value === v} className={value === v ? 'on' : ''} onClick={() => onChange(v)}>
-          {l}{n !== undefined && <span className="count">{n}</span>}
-        </button>
-      ))}
+    <div className={`meter ${tone}`}>
+      {(label || value !== undefined) && (
+        <div className="meter-top">
+          {label && <span>{label}</span>}
+          {value !== undefined && <b>{value}</b>}
+        </div>
+      )}
+      <span className="meter-track" role="img" aria-label={`${label || 'Progress'} ${p}%`}><i style={{ width: `${p}%` }} /></span>
     </div>
   );
 }
@@ -292,53 +250,4 @@ export function validate(values, rules) {
 export function focusFirstError(form, errs) {
   const first = Object.keys(errs)[0];
   if (first) form.querySelector(`[name="${first}"]`)?.focus();
-}
-
-// sorting for tables: columns = { key: (row) => value }
-export function useSort(rows, columns, start = [Object.keys(columns)[0], 'asc']) {
-  const [[key, dir], setSort] = useState(start);
-  const sorted = useMemo(() => {
-    const get = columns[key];
-    const out = [...rows].sort((a, b) => {
-      const x = get(a);
-      const y = get(b);
-      if (x === y) return 0;
-      if (x === null || x === undefined) return 1;
-      if (y === null || y === undefined) return -1;
-      return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y))) * (dir === 'asc' ? 1 : -1);
-    });
-    return out;
-  }, [rows, columns, key, dir]);
-  const th = (k, label, cls = '') => (
-    <th className={cls} aria-sort={key === k ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
-      <button type="button" className="sort" onClick={() => setSort([k, key === k && dir === 'asc' ? 'desc' : 'asc'])}>
-        {label}<Icon name={key === k && dir === 'desc' ? 'down' : 'up'} size={12} />
-      </button>
-    </th>
-  );
-  return [sorted, th];
-}
-
-export function usePages(rows, size = 10) {
-  const [page, setPage] = useState(0);
-  const pages = Math.max(1, Math.ceil(rows.length / size));
-  const cur = Math.min(page, pages - 1);
-  const slice = rows.slice(cur * size, cur * size + size);
-  const pager = rows.length > size ? (
-    <div className="pager">
-      <span>{cur * size + 1} to {Math.min(rows.length, cur * size + size)} of {rows.length}</span>
-      <button type="button" className="icon-btn" aria-label="Previous page" disabled={cur === 0} onClick={() => setPage(cur - 1)}><Icon name="left" /></button>
-      <button type="button" className="icon-btn" aria-label="Next page" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}><Icon name="right" /></button>
-    </div>
-  ) : null;
-  return [slice, pager, setPage];
-}
-
-export function SearchBox({ value, onChange, placeholder, label = 'Search', name = 'q', id = 'search' }) {
-  return (
-    <div className="searchbox">
-      <Icon name="search" />
-      <input id={id} name={name} type="search" value={value} placeholder={placeholder} aria-label={label} onChange={(e) => onChange(e.target.value)} />
-    </div>
-  );
 }

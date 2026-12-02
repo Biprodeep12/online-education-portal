@@ -1,74 +1,43 @@
-// FR-2 Browse and enrol in courses, and the student's own desk.
-import { useEffect, useMemo, useState } from 'react';
+// FR-2 Browse and enrol in courses, and the student's home page.
+import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, clock, dayName, inr, pct, useApi, useNow, useSaved, until } from '../api.js';
+import { api, clock, dayName, inr, pct, useApi, useNow, until } from '../api.js';
 import { useSession } from '../session.jsx';
-import { Block, Empty, Load, Meter, Page, SearchBox, Tag } from '../components/Layout.jsx';
+import { Card, Empty, Load, Meter, Page, Tag } from '../components/Layout.jsx';
+import { Cover, CourseCard } from '../components/Course.jsx';
 import Icon from '../components/Icon.jsx';
-import { CourseRow } from './Auth.jsx';
-
-const SORTS = {
-  class: ['Class', (a, b) => a.class_level.localeCompare(b.class_level, undefined, { numeric: true }) || a.title.localeCompare(b.title)],
-  fee: ['Fee, low to high', (a, b) => a.fee - b.fee || a.title.localeCompare(b.title)],
-  title: ['Title', (a, b) => a.title.localeCompare(b.title)],
-};
-const KEYS = ['q', 'class', 'board', 'subject'];
 
 export function CourseList() {
   const [params, setParams] = useSearchParams();
-  const [saved, setSaved] = useSaved('course-filters', {});
-  const [sort, setSort] = useSaved('course-sort', 'class');
   const [text, setText] = useState(params.get('q') || '');
   const q = useApi(`/courses?${params.toString()}`);
-
-  // coming back to the page with no filters in the address brings the last ones back
-  useEffect(() => {
-    if (![...params.keys()].length && Object.keys(saved).length) setParams(saved, { replace: true });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // a filtered link (for example from the home page) counts as the last filter too
-  const qs = params.toString();
-  useEffect(() => {
-    if (qs) setSaved(Object.fromEntries(new URLSearchParams(qs)));
-  }, [qs, setSaved]);
-
   const apply = (patch) => {
-    const next = Object.fromEntries(KEYS.map((k) => [k, k in patch ? patch[k] : params.get(k) || '']).filter(([, v]) => v));
-    setSaved(next);
-    setParams(next);
+    const next = { q: params.get('q') || '', class: params.get('class') || '', subject: params.get('subject') || '', ...patch };
+    setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
   };
-  const clear = () => { setText(''); apply({ q: '', class: '', board: '', subject: '' }); };
-  const active = KEYS.filter((k) => params.get(k)).length;
-  const sel = (k) => ({ value: params.get(k) || '', onChange: (e) => apply({ [k]: e.target.value }) });
-
+  const clear = () => { setText(''); setParams({}); };
+  const filtered = ['q', 'class', 'subject'].some((k) => params.get(k));
   return (
-    <Load q={q}>{(d) => {
-      const list = [...d.courses].sort(SORTS[sort]?.[1] || SORTS.class[1]);
-      return (
-        <Page title="Courses" sub="Recorded lessons, live classes and tests for Classes 9 to 12.">
-          <form className="toolbar" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: text.trim() }); }}>
-            <SearchBox value={text} onChange={setText} placeholder="Search by topic or subject, then press Enter" label="Search courses" />
-            <select name="class" aria-label="Class" {...sel('class')}><option value="">Any class</option>{['9', '10', '11', '12'].map((c) => <option key={c} value={c}>Class {c}</option>)}</select>
-            <select name="board" aria-label="Board" {...sel('board')}><option value="">Any board</option>{['CBSE', 'ICSE', 'WBCHSE'].map((b) => <option key={b}>{b}</option>)}</select>
-            <select name="subject" aria-label="Subject" {...sel('subject')}><option value="">Any subject</option>{d.subjects.map((s) => <option key={s}>{s}</option>)}</select>
-            <button className="btn" type="submit">Search</button>
-          </form>
-          <div className="block-head">
-            <h2 aria-live="polite">{list.length} course{list.length === 1 ? '' : 's'}{active ? ' match' : ''}</h2>
-            <div className="block-tools">
-              {active > 0 && <button type="button" className="btn quiet small" onClick={clear}>Clear filters</button>}
-              <label htmlFor="sort" className="sr-only">Sort by</label>
-              <select id="sort" value={sort} onChange={(e) => setSort(e.target.value)} style={{ width: 'auto' }}>
-                {Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>Sort: {l}</option>)}
-              </select>
-            </div>
+    <Load q={q}>{(d) => (
+      <Page title="Find a course" sub="Lessons, live classes and tests for Classes 9 to 12.">
+        <form className="filters" role="search" onSubmit={(e) => { e.preventDefault(); apply({ q: text.trim() }); }}>
+          <div className="searchbox">
+            <Icon name="search" size={18} />
+            <input name="q" type="search" value={text} placeholder="Search a topic or subject" aria-label="Search courses" onChange={(e) => setText(e.target.value)} />
           </div>
-          <div className="block">
-            {list.length ? list.map((c) => <CourseRow key={c.id} c={c} />)
-              : <Empty title="No course matches these filters.">Try another word, or <button type="button" className="btn quiet small" onClick={clear}>clear the filters</button></Empty>}
-          </div>
-        </Page>
-      );
-    }}</Load>
+          <select name="class" aria-label="Class" value={params.get('class') || ''} onChange={(e) => apply({ class: e.target.value })}>
+            <option value="">All classes</option>{['9', '10', '11', '12'].map((c) => <option key={c} value={c}>Class {c}</option>)}
+          </select>
+          <select name="subject" aria-label="Subject" value={params.get('subject') || ''} onChange={(e) => apply({ subject: e.target.value })}>
+            <option value="">All subjects</option>{d.subjects.map((s) => <option key={s}>{s}</option>)}
+          </select>
+          <button className="btn" type="submit">Search</button>
+        </form>
+        {filtered && <p className="result-line" aria-live="polite">{d.courses.length} course{d.courses.length === 1 ? '' : 's'} found <button type="button" className="link" onClick={clear}>Clear search</button></p>}
+        {d.courses.length ? <div className="course-grid">{d.courses.map((c) => <CourseCard key={c.id} c={c} />)}</div>
+          : <Card><Empty icon="search" title="No course matches your search.">Try another word or <button type="button" className="link" onClick={clear}>see all courses</button>.</Empty></Card>}
+      </Page>
+    )}</Load>
   );
 }
 
@@ -93,140 +62,110 @@ export function CourseDetail({ id }) {
     try {
       const d = await api(`/courses/${id}/enrol`, { method: 'POST' });
       if (d.checkout) return navigate(`/checkout/${id}`);
-      const to = me.role === 'student' ? `/learn/${id}` : pathname;
-      flash(d.message, 'ok', to);
-      if (to === pathname) q.reload();
-      else navigate(to);
+      flash(d.message, 'ok', `/learn/${id}`);
+      navigate(`/learn/${id}`);
     } catch (ex) {
       flash(ex.message, ex.status === 409 ? 'warn' : 'error');
-    } finally {
       setBusy(false);
     }
   };
   return (
-    <Load q={q}>{({ course: c, lessons, enrolled }) => {
-      let n = 0;
-      return (
-        <Page crumb={[['Courses', '/courses'], `Class ${c.class_level} ${c.subject}`]} title={c.title} sub={c.description}>
-          <div className="cols c-main">
-            <Block title="Syllabus" tools={<small>{lessons.length} lesson{lessons.length === 1 ? '' : 's'}</small>}>
-              {lessons.length ? (
-                <ul className="syllabus">
-                  {byChapter(lessons).map(([chap, ls]) => (
-                    <li key={chap}>
-                      <div className="chap">{chap}</div>
-                      <ol>{ls.map((l) => <li key={l.id}><span className="n">{String(++n).padStart(2, '0')}</span><span>{l.topic}</span></li>)}</ol>
-                    </li>
-                  ))}
-                </ul>
-              ) : <Empty title="Lessons will be added soon.">The teacher has not published any lesson yet.</Empty>}
-            </Block>
-            <div className="sticky">
-              <Block>
-                <div className={`price big${c.fee ? '' : ' free'}`}>{inr(c.fee)}</div>
-                <p className="muted">{c.fee ? 'One payment, plus 18% GST. Access for the full session.' : 'No fee for this course.'}</p>
+    <Load q={q}>{({ course: c, lessons, enrolled }) => (
+      <Page back={['All courses', '/courses']} title={c.title} sub={c.description}>
+        <div className="cols main-side">
+          <Card title="What you will study" tools={<small>{lessons.length} lesson{lessons.length === 1 ? '' : 's'}</small>}>
+            {lessons.length ? (
+              <ol className="chapters">
+                {byChapter(lessons).map(([chap, ls]) => (
+                  <li key={chap}><b>{chap}</b><span>{ls.map((l) => l.topic).join(', ')}</span></li>
+                ))}
+              </ol>
+            ) : <Empty title="Lessons are coming soon.">The teacher has not published a lesson yet.</Empty>}
+          </Card>
+          <div className="side">
+            <section className="card buy">
+              <Cover c={c} big />
+              <div className="buy-body">
+                <p className={`price big${c.fee ? '' : ' free'}`}>{inr(c.fee)}</p>
+                <p className="muted">{c.fee ? 'One payment plus 18% GST, for the whole session.' : 'No fee for this course.'}</p>
+                {!c.active ? <Tag kind="bad">Not available</Tag>
+                  : enrolled ? <Link className="btn big full" to={`/learn/${c.id}`}>Go to lessons</Link>
+                    : me?.role === 'student' ? (
+                      <button className={`btn big full${busy ? ' busy' : ''}`} type="button" onClick={enrol} disabled={busy}>{c.fee ? 'Buy and enrol' : 'Enrol for free'}</button>
+                    ) : !me ? <Link className="btn big full" to={`/login?next=${encodeURIComponent(pathname)}`}>Log in to enrol</Link> : null}
                 <dl className="facts">
                   <dt>Teacher</dt><dd>{c.teacher || 'To be assigned'}</dd>
-                  <dt>Batch</dt><dd>{c.batch || '-'}</dd>
                   <dt>Class</dt><dd>{c.class_level}, {c.board}</dd>
-                  <dt>Subject</dt><dd>{c.subject}</dd>
                 </dl>
-                <div className="form-actions">
-                  {!c.active ? <Tag kind="bad">Not available</Tag>
-                    : enrolled ? (<><span className="tick"><Icon name="check" /> Enrolled</span><Link className="btn" to={`/learn/${c.id}`}>Go to lessons</Link></>)
-                      : me && ['student', 'parent'].includes(me.role) ? (
-                        <button className={`btn${busy ? ' busy' : ''}`} type="button" onClick={enrol} disabled={busy}>{c.fee ? 'Buy and enrol' : 'Enrol free'}</button>
-                      ) : !me ? <Link className="btn" to={`/login?next=${encodeURIComponent(pathname)}`}>Log in to enrol</Link> : null}
-                </div>
-                {me?.role === 'parent' && c.active && !enrolled && <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>The course is added to your child's account.</p>}
-              </Block>
-            </div>
+              </div>
+            </section>
           </div>
-        </Page>
-      );
-    }}</Load>
+        </div>
+      </Page>
+    )}</Load>
   );
 }
 
-// one agenda list: live class first, then tests to write, lessons to continue and later classes
-function agenda(d, now) {
-  const items = [];
-  for (const c of d.classes.filter((x) => x.state === 'live')) {
-    items.push({
-      key: `c${c.id}`, live: true, when: ['Live now', `${clock(c.starts_at)}, ${c.duration_min} min`],
-      title: c.topic, sub: c.title,
-      action: <Link className="btn live small" to={`/classes/${c.id}/join`}>Join class</Link>,
-    });
-  }
-  for (const t of d.tests) {
-    items.push({
-      key: `t${t.id}`, when: ['Test', `${t.duration_min} min, timed`], title: t.title, sub: t.course,
-      action: <Link className="btn small ghost" to={`/test/${t.id}`}>Start test</Link>,
-    });
-  }
-  for (const c of d.courses.filter((x) => x.next)) {
-    items.push({
-      key: `l${c.id}`, when: ['Next lesson', c.next.chapter], title: c.next.topic, sub: c.title, to: `/lesson/${c.next.id}`,
-      action: <Link className="btn small ghost" to={`/lesson/${c.next.id}`}>Continue</Link>,
-    });
-  }
-  for (const c of d.classes.filter((x) => x.state === 'upcoming')) {
-    items.push({
-      key: `c${c.id}`, when: [`${dayName(c.starts_at, now)}, ${clock(c.starts_at)}`, `Starts ${until(c.starts_at, now)}`],
-      title: c.topic, sub: `${c.title} · live class`,
-      action: <span className="muted">Opens 10 min before</span>,
-    });
-  }
-  return items;
+function greeting(now) {
+  const h = now.getHours();
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
 export function StudentHome() {
   const { me } = useSession();
   const q = useApi('/student/home');
   const now = useNow();
-  const today = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  const meta = useMemo(() => [me.name, me.class_level && `Class ${me.class_level}`, me.board].filter(Boolean).join(' · '), [me]);
   return (
     <Load q={q}>{(d) => {
-      const items = agenda(d, now);
+      const live = d.classes.filter((c) => c.state === 'live');
+      const later = d.classes.filter((c) => c.state === 'upcoming').slice(0, 2);
       return (
-        <Page crumb={meta} title={today} actions={<Link className="btn ghost" to="/courses">Browse courses</Link>}>
-          <div className="cols c-main">
-            <Block title="Up next" flush id="agenda">
-              {items.length ? (
-                <ul className="rows">
-                  {items.map((it) => (
-                    <li key={it.key}>
-                      <div className={`when${it.live ? ' live' : ''}`}>{it.live && <span className="livedot" aria-hidden="true" />}<b style={{ display: 'inline' }}>{it.when[0]}</b><br />{it.when[1]}</div>
-                      <div className="what">{it.to ? <Link className="title" to={it.to}>{it.title}</Link> : <b>{it.title}</b>}<small>{it.sub}</small></div>
-                      <div>{it.action}</div>
+        <Page title={`${greeting(now)}, ${me.name.split(' ')[0]}`} sub={`Class ${me.class_level} · ${me.board}`}>
+          {live.map((c) => (
+            <div className="live-banner" key={c.id}>
+              <span className="live-pill"><span className="livedot" aria-hidden="true" />Live now</span>
+              <div><b>{c.topic}</b><small>{c.title} &middot; started {clock(c.starts_at)}</small></div>
+              <Link className="btn accent" to={`/classes/${c.id}/join`}>Join class</Link>
+            </div>
+          ))}
+
+          <div className="section-head"><h2>My courses</h2><Link to="/courses">Find more</Link></div>
+          {d.courses.length ? (
+            <div className="course-grid">
+              {d.courses.map((c) => (
+                <CourseCard key={c.id} c={c} to={`/learn/${c.id}`} foot={
+                  <Meter pct={pct(c.n_done, c.n_lessons)} value={`${c.n_done} of ${c.n_lessons} lessons`} />
+                } />
+              ))}
+            </div>
+          ) : <Card><Empty title="You have not joined a course yet."><Link className="btn" to="/courses">Browse courses</Link></Empty></Card>}
+
+          <div className="cols two">
+            <Card title="Tests to write">
+              {d.tests.length ? (
+                <ul className="list">
+                  {d.tests.map((t) => (
+                    <li key={t.id}>
+                      <span className="list-ic"><Icon name="pencil" /></span>
+                      <div><b>{t.title}</b><small>{t.course} &middot; {t.duration_min} minutes</small></div>
+                      <Link className="btn small" to={`/test/${t.id}`}>Start</Link>
                     </li>
                   ))}
                 </ul>
-              ) : <Empty title="Nothing waiting for you.">Join a course to see its lessons, classes and tests here. <Link to="/courses">Browse courses</Link></Empty>}
-            </Block>
-            <div>
-              <Block title="My courses">
-                {d.courses.length ? d.courses.map((c) => (
-                  <div key={c.id} style={{ marginBottom: 14 }}>
-                    <Link to={`/learn/${c.id}`} style={{ fontWeight: 600, color: 'var(--ink)' }}>{c.title}</Link>
-                    <Meter pct={pct(c.n_done, c.n_lessons)} value={`${c.n_done} of ${c.n_lessons} lessons`} tone="bare" />
-                  </div>
-                )) : <Empty title="No course yet."><Link to="/courses">Find a course</Link></Empty>}
-              </Block>
-              <Block title="My doubts" tools={<Link to="/doubts">Ask a doubt</Link>}>
-                {d.doubts.length ? (
-                  <ul className="rows two">
-                    {d.doubts.map((x) => (
-                      <li key={x.id}>
-                        <div className="what"><Link className="title" to="/doubts">{x.topic}</Link><small>{x.course}</small></div>
-                        <Tag kind={x.status === 'Answered' ? 'ok' : 'wait'}>{x.status === 'Answered' ? 'Answered' : 'Waiting'}</Tag>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <Empty title="No doubts asked yet.">Stuck on a question? Send it to your teacher.</Empty>}
-              </Block>
-            </div>
+              ) : <Empty icon="check" title="No test waiting.">You are all caught up.</Empty>}
+            </Card>
+            <Card title="Coming up">
+              {later.length ? (
+                <ul className="list">
+                  {later.map((c) => (
+                    <li key={c.id}>
+                      <span className="list-ic"><Icon name="calendar" /></span>
+                      <div><b>{c.topic}</b><small>{dayName(c.starts_at, now)}, {clock(c.starts_at)} &middot; starts {until(c.starts_at, now)}</small></div>
+                    </li>
+                  ))}
+                </ul>
+              ) : <Empty icon="calendar" title="No class scheduled.">New classes from your teachers appear here.</Empty>}
+            </Card>
           </div>
         </Page>
       );

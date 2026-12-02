@@ -1,4 +1,4 @@
-// File uploads (lesson videos, PDF notes, doubt photos) with multer, 50 MB limit.
+// File uploads (lesson videos and PDF notes) with multer, 50 MB limit.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';

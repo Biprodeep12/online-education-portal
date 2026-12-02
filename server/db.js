@@ -210,8 +210,7 @@ export function seed(con) {
     ['Ananya Sen', 'ananya@oep.test', '9000000002', hashPassword('teach123'), 'teacher', null, null, 'Physics', null, t],
     ['Rahul Mitra', 'rahul@oep.test', '9000000003', hashPassword('teach123'), 'teacher', null, null, 'Mathematics', null, t],
     ['Riya Das', 'riya@oep.test', '9000000004', hashPassword('riya123'), 'student', '10', 'CBSE', null, null, t],
-    ['Arjun Paul', 'arjun@oep.test', '9000000005', hashPassword('arjun123'), 'student', '10', 'CBSE', null, null, t],
-    ['Sudipta Das', 'sudipta@oep.test', '9000000006', hashPassword('parent123'), 'parent', null, null, null, 4, t]);
+    ['Arjun Paul', 'arjun@oep.test', '9000000005', hashPassword('arjun123'), 'student', '10', 'CBSE', null, null, t]);
 
   ins('INSERT INTO courses (title,subject,class_level,board,description,fee,teacher_id,batch) VALUES (?,?,?,?,?,?,?,?)',
     ['Class 10 Mathematics', 'Mathematics', '10', 'CBSE',
@@ -243,7 +242,7 @@ export function seed(con) {
       'F = k q1 q2 / r^2 with k = 9 x 10^9 N m^2 C^-2.', 1]);
 
   ins('INSERT INTO enrolments (student_id,course_id,enrolled_on) VALUES (?,?,?)', [4, 1, t], [4, 2, t], [5, 1, t]);
-  con.prepare("INSERT INTO payments (order_no,student_id,payer_id,course_id,amount,status,gateway_ref,created_at,paid_at) VALUES ('OEP-SEED-0001',4,6,2,1769,'Success','PG-778812',?,?)").run(t, t);
+  con.prepare("INSERT INTO payments (order_no,student_id,payer_id,course_id,amount,status,gateway_ref,created_at,paid_at) VALUES ('OEP-SEED-0001',4,4,2,1769,'Success','PG-778812',?,?)").run(t, t);
   ins('INSERT INTO lesson_progress VALUES (?,?,?)', [4, 1, t], [4, 2, t], [4, 5, t], [5, 1, t]);
 
   // class times are set around "now" so that one class is always live when the demo starts
